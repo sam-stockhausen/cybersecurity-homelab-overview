@@ -72,7 +72,7 @@ The MAC matches the `net0` MAC of the Pi-hole VM in the Proxmox config, which co
 
 > Screenshot: alert test output
 
-![Eyespy Scan](../Images/eyespy.png)
+![Eyespy Scan]
 
 ---
 
