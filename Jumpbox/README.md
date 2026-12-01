@@ -54,7 +54,12 @@ I audited the effective configuration with `sshd -T` rather than reading the con
 - `authorized_keys` contains exactly one key.
 
 > Screenshot: `sshd -T` output after hardening
+
+![Hardening](../Images/jumpbox3.png)
+
 > Screenshot: `Permission denied (publickey)` result
+
+![Permission Denied](../Images/jumpbox.png)
 
 ### 2. Client access with ProxyJump
 
@@ -97,7 +102,12 @@ The jumpbox can also carry an SSH tunnel to the pfSense web UI (`ssh -N -L 8443:
 The three original allow-all LAN rules are disabled, so everything else falls to pfSense's default deny. The live ruleset was confirmed with `pfctl -sr`.
 
 > Screenshot: final LAN rules list
+
+![Rules](../Images/jumpbox4.png)
+
 > Screenshot: firewall log showing `Jumpbox BLOCK home LAN` hits
+
+![BLOCK](../Images/jumpbox2.png)
 
 ### 4. Before / after reachability (tested from the jumpbox)
 
@@ -111,8 +121,6 @@ The three original allow-all LAN rules are disabled, so everything else falls to
 | Ubuntu-Mgt SSH `192.168.20.20:22` | OPEN | OPEN (allowed) |
 | pfSense VLAN 10 SSH `192.168.10.1:22` | OPEN | OPEN (allowed) |
 | `apt-get update` | works | works |
-
-> Screenshot: before and after test output
 
 ---
 
