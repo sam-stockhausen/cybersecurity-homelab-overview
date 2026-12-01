@@ -40,11 +40,11 @@ Checked on Dec 1, 2026:
 
 > Screenshot: `pihole status` and the interface listing
 
-![Pihole sttus](/Images/pihole.png)
+![Pihole sttus](/Images/pihole2.png)
 
 > Screenshot: `pihole -g` output showing the gravity count
 
-![Pihole sttus](/Images/pihole2.png)
+![Pihole sttus](/Images/pihole.png)
 
 ---
 
