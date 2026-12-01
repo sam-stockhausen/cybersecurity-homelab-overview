@@ -107,7 +107,7 @@ The three original allow-all LAN rules are disabled, so everything else falls to
 
 > Screenshot: firewall log showing `Jumpbox BLOCK home LAN` hits
 
-![BLOCK](../Images/jumpbox2.png)
+![BLOCK](../Images/jumpbox6.png)
 
 ### 4. Before / after reachability (tested from the jumpbox)
 
