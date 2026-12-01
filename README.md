@@ -13,7 +13,35 @@ A segmented, virtualized environment I use to practice infrastructure, network s
 
 ## Architecture
 
-![Network diagram](Images/network_diagram.png)
+```mermaid
+flowchart TB
+    Internet((Internet)) --> Router[Home router]
+    Router --> Switch[TP-Link switch]
+
+    subgraph HomeLAN["Home LAN 192.168.0.0/24"]
+        Laptop[Laptop]
+        PVE["Proxmox host<br/>192.168.0.200"]
+        WAN["pfSense WAN<br/>192.168.0.100"]
+    end
+
+    Switch --- Laptop
+    Switch --- PVE
+    Switch --- WAN
+    Laptop -- "SSH :2222 (source-restricted)" --> WAN
+
+    WAN --- PF["pfSense 2.8.1<br/>firewall + WireGuard (UDP 51820)"]
+
+    PF -- "LAN 192.168.1.0/24" --> JB["Jumpbox<br/>192.168.1.103"]
+    PF -- "VLAN 20 SERVERS<br/>192.168.20.0/24" --> SRV["DC01 / Ubuntu-Mgt /<br/>Monitoring / Pi-hole"]
+    PF -- "VLAN 30 CLIENTS<br/>192.168.30.0/24" --> CLI[Win10-Client]
+    PF -- "VLAN 10 MGMT<br/>192.168.10.0/24" --> MGMT[No hosts yet]
+    PF -- "VLAN 99 DMZ<br/>192.168.99.0/24" --> DMZ[No hosts yet]
+    PF -- "WireGuard 10.10.10.0/24" --> VPN[Remote VPN clients]
+
+    JB -. "SSH only (rules)" .-> SRV
+```
+
+*All VMs run on the Proxmox host. Proxmox's management interface sits on the home LAN, outside the pfSense segments.*
 
 ### Hardware
 - **Host:** HP EliteDesk 800 G6 SFF (Intel i5-10500, 16 GB RAM, 512 GB NVMe)
