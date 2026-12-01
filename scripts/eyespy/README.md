@@ -1,112 +1,113 @@
-# eyespy.py — Network Device Discovery Scanner
+# eyespy.py: Network Device Discovery Scanner
 
-Automated network scanner that discovers devices across multiple network segments, tracks a baseline inventory, and alerts on new or unauthorized devices.
-
----
-
-## Features
-
-- Multi-subnet scanning across configurable network ranges
-- Device fingerprinting (IP, MAC, hostname, open ports)
-- Baseline comparison for change detection
-- JSON persistent storage
-- New device alerting
+A small Python and nmap scanner that inventories devices on my lab VLANs, keeps a JSON baseline, and prints an alert when an IP address appears that wasn't in the baseline. I run it manually from the Ubuntu management VM.
 
 ---
 
-## Technical Implementation
+## What it does
 
-**Technologies**
-- Python 3 — core language
-- nmap — network scanning engine
-- xml.etree.ElementTree — parsing nmap output
-- json — data persistence
-
-**Architecture**
-1. Load previous baseline from JSON file
-2. Scan configured networks using nmap
-3. Parse XML output and extract device data
-4. Compare current scan vs baseline
-5. Alert on new or changed devices
-6. Save updated baseline
+- Scans two subnets: VLAN 20 (`192.168.20.0/24`) and VLAN 30 (`192.168.30.0/24`)
+- Records IP, MAC, hostname, open ports (nmap's top 100), and first/last seen timestamps
+- Compares each scan against the saved baseline
+- Prints an alert for any IP that is not in the baseline
+- Saves the new scan as the baseline
 
 ---
 
-## Key Code Patterns
+## How it works
 
-**XML Parsing:**
+1. Load the baseline from `/var/lib/eyespy/baseline_devices.json` (or start empty)
+2. Run `nmap -F -oX -` against each subnet and parse the XML output
+3. Build a dictionary keyed by IP
+4. Flag IPs that are not in the baseline as new
+5. Print the alert and save the current scan as the baseline
+
 ```python
-root = ET.fromstring(nmap_output)
+result = subprocess.run(['nmap', '-F', '-oX', '-', network], capture_output=True, text=True)
+root = ET.fromstring(result.stdout)
 for host in root.findall('host'):
-    # Extract IP, MAC, hostname, ports
-```
-
-**Device Dictionary:**
-```python
-devices[ip] = {
-    'mac': mac_address,
-    'hostname': hostname,
-    'ports': [22, 80, 443],
-    'first_seen': timestamp,
-    'last_seen': timestamp
-}
-```
-
----
-
-## Configuration
-
-Edit the `NETWORKS` list at the top of the script to match your environment:
-
-```python
-NETWORKS = [
-    "10.0.20.0/24",   # Example: servers subnet
-    "10.0.30.0/24",   # Example: clients subnet
-]
-```
-
-Baseline file location is also configurable:
-
-```python
-BASELINE_FILE = os.path.expanduser("~/eyespy/baseline_devices.json")
-```
-
----
-
-## Usage
-
-```bash
-sudo python3 eyespy.py
-```
-
-- **First run:** Establishes a device baseline
-- **Subsequent runs:** Compares against baseline and alerts on new devices
-
----
-
-## Output Example
-
-```
-Scanning 10.0.20.0/24...
-Scanning 10.0.30.0/24...
-
-NEW DEVICES DETECTED!
-  IP:         10.0.20.110
-  MAC:        AA:BB:CC:DD:EE:FF
-  Hostname:   unknown-device
-  Open Ports: [22, 445]
-
-Baseline saved to ~/eyespy/baseline_devices.json
-Scan complete! Found 7 devices.
+    # extract IP, MAC, hostname, open ports
 ```
 
 ---
 
 ## Requirements
 
+- Python 3 (tested on 3.12.3). The script uses only the standard library, so there is nothing to `pip install`.
+- The `nmap` binary (tested on 7.94): `sudo apt install nmap`
+- Root privileges (`sudo`), because nmap needs them to read MAC addresses and the baseline directory is root-owned
+
+## Usage
+
 ```bash
-pip install python-nmap
-sudo apt install nmap   # or brew install nmap on macOS
+sudo python3 /home/sam/scripts/eyespy.py
 ```
 
-nmap must be run with sudo/root privileges for MAC address resolution.
+The first run creates the baseline. Later runs compare against it.
+
+---
+
+## Test and evidence
+
+**Clean run:** the scan reported no new devices against the March baseline.
+
+**Alert test:** I removed the Pi-hole's entry (`192.168.20.50`) from the baseline file and ran the scan again. The script flagged it as new:
+
+```
+Scanning 192.168.20.0/24...
+Scanning 192.168.30.0/24...
+
+ NEW DEVICES DETECTED!
+  IP: 192.168.20.50
+  MAC: BC:24:11:2C:71:08
+  Hostname: Unknown
+  Open Ports: [22, 53, 80, 443]
+
+Baseline saved to /var/lib/eyespy/baseline_devices.json
+
+Scan complete! Found 5 devices
+```
+
+The MAC matches the `net0` MAC of the Pi-hole VM in the Proxmox config, which confirms that the scanner identified the right machine.
+
+> Screenshot: alert test output
+
+![Eyespy Scan](../Images/eyespy.png)
+
+---
+
+## Limitations (known)
+
+- **Manual only.** There is no cron job or timer, so it only runs when I launch it.
+- **Alerts are printed only.** No email, webhook, or log entry is produced.
+- **New IPs only.** A known IP that changes MAC (spoofing or a swapped device) does not trigger an alert, and neither does a changed port list.
+- **No missing-device detection.** A host that is powered off is silently dropped from the baseline on the next run. In my test, two powered-off hosts disappeared this way, so I kept a backup copy of the baseline.
+- **The baseline is overwritten on every run.** A new device alerts once and then counts as "known."
+- **Quick scan only.** `-F` checks the top 100 ports.
+- **No error handling for nmap.** If nmap fails or returns empty output, the XML parse crashes.
+- **Hostnames show "Unknown"** because there is no reverse DNS entry for most hosts.
+- **Scope is two VLANs.** The home LAN, jumpbox LAN, MGMT, and DMZ are not scanned.
+
+## Planned improvements
+
+1. Add a cron job or systemd timer
+2. Detect MAC changes and missing devices, and stop overwriting the baseline on every run
+3. Send alerts to a log file that Promtail and Loki already ingest, so they show up in Grafana
+4. Add error handling around the nmap call
+5. Add a command-line option to accept a new device into the baseline on purpose
+
+---
+
+## Key concepts demonstrated
+
+- Network discovery and asset inventory
+- Parsing nmap XML in Python
+- Baseline comparison for change detection
+- Testing a detection by removing a known item and checking that it alerts
+- Documenting a tool's limits honestly
+
+## Tools & technologies
+
+- Python 3.12 (standard library: `subprocess`, `xml.etree.ElementTree`, `json`)
+- nmap 7.94
+- Ubuntu 24.04
